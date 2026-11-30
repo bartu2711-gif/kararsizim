@@ -50,3 +50,5 @@ Static dosyalar WhiteNoise ile servis edilir. Vercel'in Django preset'i build s�
 ```powershell
 python manage.py test
 ```
+
+Testler `DIRECT_DATABASE_URL` ile Supabase'deki ayrı bir `test_postgres` veritabanında çalışır; canlı veriye dokunmaz. Supabase pooler'ı veritabanı bağlantılarını açık tuttuğu için test veritabanı silinemiyor. Bu yüzden her çalıştırmada aynı test veritabanı yeniden kullanılır (`config/test_runner.py`). Her test kendi transaction'ı içinde geri alınır. `django_app` rolünün `CREATEDB` yetkisi olmalıdır.
