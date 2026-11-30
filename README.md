@@ -36,11 +36,7 @@ python manage.py runserver
 
 ## Static dosyalar
 
-Static dosyalar WhiteNoise ile servis edilir. Prototipte `staticfiles/` klasörü repoya commit edilir. CSS/JS değiştirdiğinde commit'ten önce şunu çalıştır:
-
-```powershell
-python manage.py collectstatic --noinput
-```
+Static dosyalar WhiteNoise ile servis edilir. Vercel'in Django preset'i build sırasında `collectstatic`'i kendisi çalıştırır, bu yüzden `staticfiles/` klasörü repoda tutulmaz. Yerelde `DJANGO_DEBUG=False` ile denemek istersen önce `python manage.py collectstatic --noinput` çalıştır.
 
 ## Vercel'e deploy
 
