@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+
+{% block title %}{{ poll.question }} · {{ SITE_NAME }}{% endblock %}
+
+{% block content %}
+  <article class="card poll-detail">
+    <h1 class="poll-question">{{ poll.question }}</h1>
+    <p class="poll-meta">
+      <span class="poll-author">@{{ poll.author.username }}</span>
+      <span aria-hidden="true">·</span>
+      <time datetime="{{ poll.created_at|date:'c' }}">{{ poll.created_at|date:"j F Y, H:i" }}</time>
+    </p>
+    <ul class="poll-options">
+      {% for option in poll.options.all %}<li>{{ option.text }}</li>{% endfor %}
+    </ul>
+  </article>
+  <p><a href="{% url 'polls:list' %}">← Tüm anketler</a></p>
+{% endblock %}

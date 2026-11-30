@@ -1,0 +1,11 @@
+<article class="card poll-card">
+  <h2 class="poll-question"><a href="{% url 'polls:detail' poll.pk %}">{{ poll.question }}</a></h2>
+  <p class="poll-meta">
+    <span class="poll-author">@{{ poll.author.username }}</span>
+    <span aria-hidden="true">·</span>
+    <time datetime="{{ poll.created_at|date:'c' }}">{{ poll.created_at|date:"j F Y, H:i" }}</time>
+  </p>
+  <ul class="poll-options">
+    {% for option in poll.options.all %}<li>{{ option.text }}</li>{% endfor %}
+  </ul>
+</article>

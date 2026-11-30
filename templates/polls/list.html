@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+
+{% block content %}
+  {% if not user.is_authenticated %}
+    <section class="card cta">
+      <p><strong>Kararsız mı kaldın?</strong> Anket oluşturmak için üye ol, diğerleri karar vermene yardım etsin.</p>
+      <a class="btn btn-primary" href="{% url 'accounts:register' %}?next={% url 'polls:create' %}">Anket oluşturmak için üye ol</a>
+    </section>
+  {% endif %}
+
+  <div class="list-header">
+    <h1>Anketler</h1>
+    <nav class="sort-tabs" aria-label="Sıralama">
+      <a href="?sort=new"{% if sort == "new" %} aria-current="page"{% endif %}>En yeni</a>
+      <a href="?sort=popular"{% if sort == "popular" %} aria-current="page"{% endif %}>En popüler</a>
+    </nav>
+  </div>
+
+  {% for poll in page %}
+    {% include "polls/_poll_card.html" %}
+  {% empty %}
+    <section class="card empty-state">
+      <p>Henüz anket yok.</p>
+    </section>
+  {% endfor %}
+
+  {% if page.paginator.num_pages > 1 %}
+    <nav class="pagination" aria-label="Sayfalar">
+      {% if page.has_previous %}
+        <a class="btn btn-link" href="?sort={{ sort }}&amp;page={{ page.previous_page_number }}">← Önceki</a>
+      {% endif %}
+      <span class="pagination-info">Sayfa {{ page.number }} / {{ page.paginator.num_pages }}</span>
+      {% if page.has_next %}
+        <a class="btn btn-link" href="?sort={{ sort }}&amp;page={{ page.next_page_number }}">Sonraki →</a>
+      {% endif %}
+    </nav>
+  {% endif %}
+{% endblock %}

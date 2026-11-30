@@ -5,5 +5,7 @@ from . import views
 app_name = "polls"
 
 urlpatterns = [
-    path("", views.home, name="home"),
+    path("", views.poll_list, name="list"),
+    path("polls/new/", views.poll_create, name="create"),
+    path("polls/<int:pk>/", views.poll_detail, name="detail"),
 ]

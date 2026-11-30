@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Anket oluştur · {{ SITE_NAME }}{% endblock %}
+
+{% block content %}
+  <section class="card form-card">
+    <h1>Anket oluştur</h1>
+    <form method="post" id="poll-form" data-min-options="{{ min_options }}" data-max-options="{{ max_options }}" novalidate>
+      {% csrf_token %}
+      {% with field=form.question %}{% include "_form_field.html" %}{% endwith %}
+
+      <fieldset class="options-fieldset">
+        <legend>Seçenekler <span class="field-help">({{ min_options }}–{{ max_options }} arası)</span></legend>
+        <ol class="option-list" id="option-list">
+          {% for value in form.option_fields %}
+            <li class="option-row">
+              <label class="visually-hidden" for="option-{{ forloop.counter }}">Seçenek {{ forloop.counter }}</label>
+              <input type="text" name="options" id="option-{{ forloop.counter }}" value="{{ value }}" maxlength="100" placeholder="Seçenek {{ forloop.counter }}">
+              <button type="button" class="btn btn-link option-remove" hidden>Kaldır</button>
+            </li>
+          {% endfor %}
+        </ol>
+        <div id="option-errors" role="alert">
+          {% for error in form.option_errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+        </div>
+        <button type="button" class="btn btn-secondary" id="option-add" hidden>+ Seçenek ekle</button>
+      </fieldset>
+
+      <button type="submit" class="btn btn-primary btn-block">Anketi yayınla</button>
+    </form>
+  </section>
+{% endblock %}
+
+{% block scripts %}
+  <script src="{% static 'js/poll_create.js' %}" defer></script>
+{% endblock %}
