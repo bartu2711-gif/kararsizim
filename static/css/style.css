@@ -160,6 +160,77 @@ a {
   color: var(--color-error);
 }
 
+/* Forms */
+.auth-card {
+  max-width: 440px;
+  margin: 0 auto;
+}
+
+.field {
+  margin-bottom: var(--space);
+}
+
+.field label {
+  display: block;
+  margin-bottom: 4px;
+  font-weight: 600;
+}
+
+.field input {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  font: inherit;
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+.field input:focus-visible {
+  outline: 3px solid var(--color-primary);
+  outline-offset: 0;
+  border-color: var(--color-primary);
+}
+
+.field-has-error input {
+  border-color: var(--color-error);
+}
+
+.field-help {
+  margin: 4px 0 0;
+  color: var(--color-muted);
+  font-size: 0.875rem;
+}
+
+.field-help ul {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.field-error,
+.form-error {
+  margin: 4px 0 0;
+  color: var(--color-error);
+  font-size: 0.9rem;
+}
+
+.form-error {
+  margin: 0 0 var(--space);
+  padding: 10px 12px;
+  border: 1px solid var(--color-error);
+  border-radius: var(--radius);
+}
+
+.btn-block {
+  width: 100%;
+}
+
+.auth-switch {
+  margin-bottom: 0;
+  text-align: center;
+  color: var(--color-muted);
+}
+
 /* Footer */
 .site-footer {
   border-top: 1px solid var(--color-border);

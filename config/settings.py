@@ -85,9 +85,10 @@ WSGI_APPLICATION = "config.wsgi.application"
 # Database: Supabase Postgres only (no SQLite — serverless filesystem is not persistent).
 # Runtime uses the transaction pooler (port 6543). `migrate` uses DIRECT_DATABASE_URL
 # (direct or session pooler) when it is set, because DDL is safer outside transaction mode.
+# `test` uses it too: it creates and drops a temporary test database.
 _database_url = os.environ.get("DATABASE_URL", "")
 _direct_url = os.environ.get("DIRECT_DATABASE_URL", "")
-if len(sys.argv) > 1 and sys.argv[1] == "migrate" and _direct_url:
+if len(sys.argv) > 1 and sys.argv[1] in {"migrate", "test"} and _direct_url:
     _database_url = _direct_url
 
 if not _database_url:
@@ -129,6 +130,8 @@ STORAGES = {
 }
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+TEST_RUNNER = "config.test_runner.SupabaseTestRunner"
 
 
 # Production security (DEBUG=False).
