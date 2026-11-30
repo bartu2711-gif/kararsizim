@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+
+{% block content %}
+  <section class="card">
+    <h1>Merhaba!</h1>
+    <p>{{ SITE_NAME }} yapım aşamasında.</p>
+    {% if db_ok %}
+      <p class="status status-ok">Veritabanı bağlantısı çalışıyor. Kayıtlı kullanıcı sayısı: <strong>{{ user_count }}</strong></p>
+    {% else %}
+      <p class="status status-error">Veritabanına bağlanılamadı.</p>
+    {% endif %}
+  </section>
+{% endblock %}
