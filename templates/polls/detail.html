@@ -1,18 +1,52 @@
 {% extends "base.html" %}
+{% load static %}
 
 {% block title %}{{ poll.question }} · {{ SITE_NAME }}{% endblock %}
 
 {% block content %}
-  <article class="card poll-detail">
+  <article class="card poll-detail" id="poll"
+           data-poll-id="{{ poll.pk }}"
+           data-vote-url="{% url 'polls:vote' poll.pk %}"
+           data-member="{{ user.is_authenticated|yesno:'1,0' }}"
+           data-chosen-option-id="{{ chosen_option_id|default_if_none:'' }}">
+    {% csrf_token %}
     <h1 class="poll-question">{{ poll.question }}</h1>
     <p class="poll-meta">
       <span class="poll-author">@{{ poll.author.username }}</span>
       <span aria-hidden="true">·</span>
       <time datetime="{{ poll.created_at|date:'c' }}">{{ poll.created_at|date:"j F Y, H:i" }}</time>
     </p>
-    <ul class="poll-options">
-      {% for option in poll.options.all %}<li>{{ option.text }}</li>{% endfor %}
-    </ul>
+
+    <section id="vote-view"{% if chosen_option_id %} hidden{% endif %} aria-label="Oy ver">
+      <ul class="vote-options">
+        {% for option in results.options %}
+          <li><button type="button" class="vote-option" data-option-id="{{ option.id }}">{{ option.text }}</button></li>
+        {% endfor %}
+      </ul>
+      <button type="button" class="btn btn-link" id="show-results">Oy vermeden sonuçları gör</button>
+    </section>
+
+    <section id="results-view"{% if not chosen_option_id %} hidden{% endif %} aria-label="Sonuçlar">
+      <ul class="results">
+        {% for option in results.options %}
+          <li class="result{% if option.id == chosen_option_id %} result-chosen{% endif %}" data-option-id="{{ option.id }}">
+            <div class="result-bar" style="width: {{ option.percent }}%"></div>
+            <div class="result-label">
+              <span class="result-text">{{ option.text }}<span class="result-mine">{% if option.id == chosen_option_id %} ✓ Senin oyun{% endif %}</span></span>
+              <span class="result-numbers"><strong class="result-percent">%{{ option.percent }}</strong> · <span class="result-votes">{{ option.votes }}</span> oy</span>
+            </div>
+          </li>
+        {% endfor %}
+      </ul>
+      <p class="results-total">Toplam <strong id="total-votes">{{ results.total_votes }}</strong> oy</p>
+      <button type="button" class="btn btn-link" id="back-to-vote"{% if chosen_option_id %} hidden{% endif %}>← Oy vermeye dön</button>
+    </section>
+
+    <p id="vote-status" class="vote-status" role="status" aria-live="polite"></p>
   </article>
   <p><a href="{% url 'polls:list' %}">← Tüm anketler</a></p>
+{% endblock %}
+
+{% block scripts %}
+  <script src="{% static 'js/poll_vote.js' %}" defer></script>
 {% endblock %}

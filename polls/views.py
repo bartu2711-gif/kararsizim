@@ -1,6 +1,11 @@
+import json
+
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
+from django.db.models import Count
+from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.views.decorators.http import require_POST
 
 from . import services
 from .forms import PollForm
@@ -15,17 +20,57 @@ def poll_list(request):
     if sort not in SORTS:
         sort = "new"
 
-    polls = Poll.objects.select_related("author").prefetch_related("options")
-    # "popular" orders by total votes once votes exist (Faz 3); until then it matches "new".
-    polls = polls.order_by("-created_at", "-id")
+    polls = (
+        Poll.objects.select_related("author")
+        .prefetch_related("options")
+        .annotate(total_votes=Count("votes"))
+    )
+    if sort == "popular":
+        polls = polls.order_by("-total_votes", "-created_at", "-id")
+    else:
+        polls = polls.order_by("-created_at", "-id")
 
     page = Paginator(polls, PAGE_SIZE).get_page(request.GET.get("page"))
     return render(request, "polls/list.html", {"page": page, "sort": sort})
 
 
 def poll_detail(request, pk):
-    poll = get_object_or_404(Poll.objects.select_related("author").prefetch_related("options"), pk=pk)
-    return render(request, "polls/detail.html", {"poll": poll})
+    poll = get_object_or_404(Poll.objects.select_related("author"), pk=pk)
+    chosen_option_id = services.member_vote_option_id(poll, request.user)
+    results = services.get_results(poll, chosen_option_id)
+    return render(
+        request,
+        "polls/detail.html",
+        {"poll": poll, "results": results, "chosen_option_id": chosen_option_id},
+    )
+
+
+def _error(message, status):
+    return JsonResponse({"error": message}, status=status)
+
+
+@require_POST
+def poll_vote(request, pk):
+    """JSON endpoint: body {"option_id": 12} → current results. CSRF-protected; works without login."""
+    poll = Poll.objects.filter(pk=pk).first()
+    if poll is None:
+        return _error("Anket bulunamadı.", 404)
+
+    try:
+        payload = json.loads(request.body or b"{}")
+    except (ValueError, UnicodeDecodeError):
+        return _error("Geçersiz istek.", 400)
+    if not isinstance(payload, dict):
+        return _error("Geçersiz istek.", 400)
+
+    try:
+        option = services.cast_vote(poll, payload.get("option_id"), request.user)
+    except services.InvalidOption:
+        return _error("Geçersiz seçenek.", 400)
+    except services.AlreadyVoted:
+        return _error("Bu ankete zaten oy verdin.", 409)
+
+    return JsonResponse(services.get_results(poll, option.pk))
 
 
 @login_required

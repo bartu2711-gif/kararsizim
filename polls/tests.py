@@ -1,10 +1,13 @@
+import json
+
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
-from django.test import TestCase
+from django.test import Client, TestCase
 from django.urls import reverse
 
 from . import services
-from .models import Option, Poll
+from .models import Option, Poll, Vote
 
 User = get_user_model()
 
@@ -140,3 +143,120 @@ class ListAndDetailTests(TestCase):
         response = self.client.get("/?sort=bogus")
         self.assertEqual(response.context["sort"], "new")
         self.assertEqual(self.client.get("/?sort=popular").status_code, 200)
+
+
+class VoteTests(TestCase):
+    def setUp(self):
+        self.author = make_user(username="Yazar", email="yazar.gizli@example.com")
+        self.voter = make_user(username="Secmen", email="secmen.gizli@example.com")
+        self.poll = services.create_poll(self.author, "Sinema mı tiyatro mu?", ["Sinema", "Tiyatro"])
+        self.sinema, self.tiyatro = self.poll.options.order_by("position")
+        self.url = reverse("polls:vote", args=[self.poll.pk])
+
+    def vote(self, option_id, client=None, url=None):
+        return (client or self.client).post(
+            url or self.url, data=json.dumps({"option_id": option_id}), content_type="application/json"
+        )
+
+    def test_anonymous_vote_is_stored_without_user(self):
+        response = self.vote(self.sinema.pk)
+        self.assertEqual(response.status_code, 200)
+        vote = Vote.objects.get()
+        self.assertIsNone(vote.user)
+        self.assertEqual(vote.option, self.sinema)
+
+    def test_anonymous_vote_creates_no_session(self):
+        response = self.vote(self.sinema.pk)
+        self.assertNotIn(settings.SESSION_COOKIE_NAME, response.cookies)
+
+    def test_response_format(self):
+        self.vote(self.tiyatro.pk)
+        data = self.vote(self.sinema.pk).json()
+        self.assertEqual(
+            data,
+            {
+                "poll_id": self.poll.pk,
+                "total_votes": 2,
+                "chosen_option_id": self.sinema.pk,
+                "options": [
+                    {"id": self.sinema.pk, "text": "Sinema", "votes": 1, "percent": 50},
+                    {"id": self.tiyatro.pk, "text": "Tiyatro", "votes": 1, "percent": 50},
+                ],
+            },
+        )
+
+    def test_response_contains_no_identity(self):
+        self.client.force_login(self.voter)
+        body = self.vote(self.sinema.pk).content.decode()
+        for secret in ("secmen.gizli@example.com", "Secmen", "yazar.gizli@example.com", "user", "email"):
+            self.assertNotIn(secret, body)
+
+    def test_member_second_vote_gets_409(self):
+        self.client.force_login(self.voter)
+        self.assertEqual(self.vote(self.sinema.pk).status_code, 200)
+        response = self.vote(self.tiyatro.pk)
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(set(response.json()), {"error"})
+        self.assertEqual(Vote.objects.count(), 1)
+
+    def test_option_from_another_poll_is_rejected(self):
+        other = services.create_poll(self.author, "Başka bir soru", ["Çay", "Kahve"])
+        response = self.vote(other.options.first().pk)
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(set(response.json()), {"error"})
+        self.assertFalse(Vote.objects.exists())
+
+    def test_bad_requests(self):
+        self.assertEqual(self.vote("abc").status_code, 400)
+        self.assertEqual(self.vote(None).status_code, 400)
+        response = self.client.post(self.url, data="{bozuk", content_type="application/json")
+        self.assertEqual(response.status_code, 400)
+        response = self.vote(self.sinema.pk, url=reverse("polls:vote", args=[999999]))
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual(response.json(), {"error": "Anket bulunamadı."})
+        self.assertEqual(self.client.get(self.url).status_code, 405)
+
+    def test_vote_requires_csrf_token(self):
+        client = Client(enforce_csrf_checks=True)
+        self.assertEqual(self.vote(self.sinema.pk, client=client).status_code, 403)
+        client.get(reverse("polls:detail", args=[self.poll.pk]))
+        token = client.cookies["csrftoken"].value
+        response = client.post(
+            self.url,
+            data=json.dumps({"option_id": self.sinema.pk}),
+            content_type="application/json",
+            headers={"X-CSRFToken": token},
+        )
+        self.assertEqual(response.status_code, 200)
+
+    def test_zero_votes_and_rounding(self):
+        results = services.get_results(self.poll)
+        self.assertEqual(results["total_votes"], 0)
+        self.assertEqual([o["percent"] for o in results["options"]], [0, 0])
+
+        poll = services.create_poll(self.author, "Üç seçenekli soru", ["A", "B", "C"])
+        for option in poll.options.all():
+            services.cast_vote(poll, option.pk, None)
+        percents = [o["percent"] for o in services.get_results(poll)["options"]]
+        self.assertEqual(percents, [33, 33, 33])
+        self.assertLessEqual(abs(sum(percents) - 100), 1)
+
+    def test_member_who_voted_sees_results_on_detail(self):
+        self.client.force_login(self.voter)
+        self.vote(self.tiyatro.pk)
+        response = self.client.get(reverse("polls:detail", args=[self.poll.pk]))
+        self.assertEqual(response.context["chosen_option_id"], self.tiyatro.pk)
+        self.assertContains(response, "Senin oyun")
+        self.assertNotContains(response, "secmen.gizli@example.com")
+
+    def test_list_shows_totals_and_popular_sort(self):
+        quiet = services.create_poll(self.author, "Sessiz anket", ["A", "B"])
+        for _ in range(3):
+            services.cast_vote(self.poll, self.sinema.pk, None)
+        response = self.client.get("/?sort=popular")
+        page = list(response.context["page"])
+        self.assertEqual(page[0], self.poll)
+        self.assertEqual(page[0].total_votes, 3)
+        self.assertContains(response, "3 oy")
+        page = list(self.client.get("/?sort=new").context["page"])
+        self.assertEqual(page[0], quiet)
