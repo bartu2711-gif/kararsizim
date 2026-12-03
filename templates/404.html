@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+
+{% block title %}Sayfa bulunamadı · {{ SITE_NAME }}{% endblock %}
+
+{% block content %}
+  <section class="card error-page">
+    <h1>Sayfa bulunamadı</h1>
+    <p>Aradığın sayfa yok ya da silinmiş olabilir.</p>
+    <a class="btn btn-primary" href="{% url 'polls:list' %}">Anketlere dön</a>
+  </section>
+{% endblock %}

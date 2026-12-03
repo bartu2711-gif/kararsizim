@@ -1,6 +1,7 @@
 import json
 
 from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
 from django.db.models import Count
 from django.http import JsonResponse
@@ -71,6 +72,17 @@ def poll_vote(request, pk):
         return _error("Bu ankete zaten oy verdin.", 409)
 
     return JsonResponse(services.get_results(poll, option.pk))
+
+
+@require_POST
+@login_required
+def poll_delete(request, pk):
+    """Only the poll's author may delete it (moderators use the admin)."""
+    poll = get_object_or_404(Poll, pk=pk)
+    if poll.author_id != request.user.pk:
+        raise PermissionDenied
+    poll.delete()
+    return redirect("polls:list")
 
 
 @login_required

@@ -4,6 +4,13 @@
 (function () {
   "use strict";
 
+  // Confirmation dialog for the owner's delete button.
+  document.querySelectorAll("form[data-confirm]").forEach(function (form) {
+    form.addEventListener("submit", function (event) {
+      if (!window.confirm(form.dataset.confirm)) event.preventDefault();
+    });
+  });
+
   var poll = document.getElementById("poll");
   if (!poll) return;
 

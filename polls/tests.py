@@ -260,3 +260,65 @@ class VoteTests(TestCase):
         self.assertContains(response, "3 oy")
         page = list(self.client.get("/?sort=new").context["page"])
         self.assertEqual(page[0], quiet)
+
+
+class DeleteAndModerationTests(TestCase):
+    def setUp(self):
+        self.owner = make_user(username="Sahip")
+        self.other = make_user(username="Baskasi")
+        self.poll = services.create_poll(self.owner, "Silinecek anket mi?", ["Evet", "Hayır"])
+        services.cast_vote(self.poll, self.poll.options.first().pk, None)
+        self.url = reverse("polls:delete", args=[self.poll.pk])
+
+    def test_owner_sees_button_and_deletes_poll_with_votes(self):
+        self.client.force_login(self.owner)
+        self.assertContains(self.client.get(self.poll.get_absolute_url()), "Anketi sil")
+        response = self.client.post(self.url)
+        self.assertRedirects(response, "/")
+        self.assertFalse(Poll.objects.exists())
+        self.assertFalse(Vote.objects.exists())
+
+    def test_other_user_cannot_delete(self):
+        self.client.force_login(self.other)
+        self.assertNotContains(self.client.get(self.poll.get_absolute_url()), "Anketi sil")
+        response = self.client.post(self.url)
+        self.assertEqual(response.status_code, 403)
+        self.assertContains(response, "Bu işlemi yapamazsın", status_code=403)
+        self.assertTrue(Poll.objects.exists())
+
+    def test_visitor_cannot_delete(self):
+        self.assertNotContains(self.client.get(self.poll.get_absolute_url()), "Anketi sil")
+        response = self.client.post(self.url)
+        self.assertRedirects(response, f"/accounts/login/?next={self.url}", fetch_redirect_response=False)
+        self.assertTrue(Poll.objects.exists())
+
+    def test_delete_requires_post(self):
+        self.client.force_login(self.owner)
+        self.assertEqual(self.client.get(self.url).status_code, 405)
+        self.assertTrue(Poll.objects.exists())
+
+    def test_superuser_can_delete_any_poll_in_admin(self):
+        admin = User.objects.create_superuser(email="mod@example.com", username="moderator", password="Gizli-Parola-123")
+        self.client.force_login(admin)
+        delete_url = reverse("admin:polls_poll_delete", args=[self.poll.pk])
+        self.assertEqual(self.client.get(delete_url).status_code, 200)
+        response = self.client.post(delete_url, {"post": "yes"})
+        self.assertRedirects(response, reverse("admin:polls_poll_changelist"))
+        self.assertFalse(Poll.objects.exists())
+
+
+class ErrorPagesAndPrivacyTests(TestCase):
+    def test_404_page_is_turkish(self):
+        response = self.client.get("/olmayan-sayfa/")
+        self.assertContains(response, "Sayfa bulunamadı", status_code=404)
+
+    def test_visitor_browsing_creates_no_session(self):
+        poll = services.create_poll(make_user(), "Oturum testi sorusu", ["A", "B"])
+        for url in ("/", "/?sort=popular", poll.get_absolute_url(), "/accounts/login/", "/accounts/register/"):
+            with self.subTest(url=url):
+                response = self.client.get(url)
+                self.assertEqual(response.status_code, 200)
+                self.assertNotIn(settings.SESSION_COOKIE_NAME, response.cookies)
+
+    def test_empty_state(self):
+        self.assertContains(self.client.get("/"), "Henüz anket yok, ilk anketi sen aç.")

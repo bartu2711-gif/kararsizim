@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="{% static 'css/style.css' %}">
 </head>
 <body>
+  <a class="skip-link" href="#main">İçeriğe atla</a>
   <header class="site-header">
     <nav class="navbar container" aria-label="Ana menü">
       <a class="brand" href="{% url 'polls:list' %}">{{ SITE_NAME }}</a>
@@ -26,7 +27,7 @@
     </nav>
   </header>
 
-  <main class="container site-main">
+  <main class="container site-main" id="main" tabindex="-1">
     {% block content %}{% endblock %}
   </main>
 

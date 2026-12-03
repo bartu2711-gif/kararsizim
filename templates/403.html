@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+
+{% block title %}Erişim engellendi · {{ SITE_NAME }}{% endblock %}
+
+{% block content %}
+  <section class="card error-page">
+    <h1>Bu işlemi yapamazsın</h1>
+    <p>Bu işlem için yetkin yok.</p>
+    <a class="btn btn-primary" href="{% url 'polls:list' %}">Anketlere dön</a>
+  </section>
+{% endblock %}

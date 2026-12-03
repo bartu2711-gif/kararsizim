@@ -1,10 +1,27 @@
 # Kararsizim
 
-Kararsız kaldığın konularda diğer kullanıcılara anket açabildiğin bir web uygulaması. Proje planı: [docs/PROJECT_PLAN.md](docs/PROJECT_PLAN.md).
+Kararsız kaldığın konularda diğer kullanıcılara anket açabildiğin bir web uygulaması. Herkes anketleri görebilir ve oy verebilir; anket açmak için üye olmak gerekir. Proje planı: [docs/PROJECT_PLAN.md](docs/PROJECT_PLAN.md).
 
-**Yığın:** Django 6, Supabase Postgres (Django ORM ile doğrudan bağlantı), Django template'leri, düz CSS/JS, Vercel.
+**Yığın:** Django 6 (Python 3.14), Supabase Postgres (Django ORM ile doğrudan bağlantı), Django template'leri, düz CSS/JS, Vercel. Build adımı, npm veya harici script yok.
 
-## Yerel kurulum
+## Sıfırdan kurulum
+
+### 1. Supabase
+
+1. Supabase'de bir proje oluştur.
+2. SQL Editor'de Django için ayrı bir rol aç (parolayı kendin üret):
+
+   ```sql
+   CREATE ROLE django_app WITH LOGIN PASSWORD 'GUCLU-BIR-PAROLA' CREATEDB;
+   GRANT USAGE, CREATE ON SCHEMA public TO django_app;
+   ```
+
+   `CREATEDB` yalnızca testlerin `test_postgres` veritabanını oluşturabilmesi için gerekir.
+3. **Connect** panelinden pooler adresini al. Kullanıcı adı `django_app.<PROJE_REF>` biçimindedir:
+   - Transaction pooler (port **6543**) → `DATABASE_URL`
+   - Session pooler (port **5432**) → `DIRECT_DATABASE_URL`
+
+### 2. Yerel ortam
 
 ```powershell
 python -m venv .venv
@@ -13,42 +30,56 @@ pip install -r requirements.txt
 copy .env.example .env   # sonra .env içindeki değerleri doldur
 python manage.py migrate
 python manage.py enable_rls
+python manage.py createsuperuser
 python manage.py runserver
 ```
+
+> Yerel `runserver` da Supabase'deki **canlı** veritabanını kullanır. Yerelde açtığın hesaplar ve anketler canlı sitede görünür.
 
 ## Ortam değişkenleri
 
 | Değişken | Açıklama |
 |---|---|
-| `DJANGO_SECRET_KEY` | Django gizli anahtarı. Repoya commit edilmez. |
+| `DJANGO_SECRET_KEY` | Django gizli anahtarı. Yerel ve production için farklı değerler kullan; repoya commit edilmez. |
 | `DJANGO_DEBUG` | Yerelde `True`, production'da `False`. |
-| `DJANGO_ALLOWED_HOSTS` | Virgülle ayrılmış host listesi (`.vercel.app` dahil). |
-| `DJANGO_CSRF_TRUSTED_ORIGINS` | Varsayılan `https://*.vercel.app`. |
+| `DJANGO_ALLOWED_HOSTS` | Virgülle ayrılmış host listesi (`.vercel.app` ve varsa özel alan adı). |
+| `DJANGO_CSRF_TRUSTED_ORIGINS` | Varsayılan `https://*.vercel.app`. Özel alan adı eklenirse onu da ekle. |
 | `SITE_NAME` | Arayüzde görünen site adı. İsim değişirse yalnızca bunu güncelle. |
 | `DATABASE_URL` | Supabase **transaction pooler** (port 6543). Uygulama çalışırken bu kullanılır. |
-| `DIRECT_DATABASE_URL` | Supabase **session pooler** (port 5432). Yalnızca `migrate` komutu bunu kullanır. |
+| `DIRECT_DATABASE_URL` | Supabase **session pooler** (port 5432). Yalnızca `migrate` ve `test` komutları kullanır. |
 
-## Veritabanı
+## Veritabanı, migration ve RLS
 
-- Django, Supabase'e `postgres` rolüyle değil, kendine ait `django_app` rolüyle bağlanır. Tabloların sahibi bu roldür ve Supabase'in `anon`/`authenticated` rollerinin bu tablolara yetkisi yoktur.
-- Migration'lar Vercel build'inde **çalışmaz**. Yerelden çalıştırılır: `python manage.py migrate`.
-- **Her migration'dan sonra** `python manage.py enable_rls` çalıştır. Bu komut `public` şemasındaki tüm tablolarda Row Level Security'yi açar ve Supabase Data API'nin tablolara erişimini kapatır. Django tablo sahibi olduğu için etkilenmez.
+- Django, Supabase'e `postgres` rolüyle değil, kendi `django_app` rolüyle bağlanır. Tabloların sahibi bu roldür. Supabase'in `anon`/`authenticated` rollerinin bu tablolara erişim yetkisi yoktur.
+- Migration'lar Vercel build'inde **çalışmaz**; yerelden çalıştırılır: `python manage.py migrate`.
+- **Her migration'dan sonra** `python manage.py enable_rls` çalıştır. Komut, `public` şemasındaki tüm tablolarda Row Level Security'yi açar ve Supabase Data API'nin tablolara erişimini kapatır. Django tablo sahibi olduğu için etkilenmez. Supabase panelindeki "RLS enabled, no policy" bildirimi beklenen durumdur.
+- Kod yeni bir migration gerektiriyorsa önce migration'ı ve `enable_rls`'i çalıştır, sonra deploy et.
 
-## Static dosyalar
+## Moderasyon
 
-Static dosyalar WhiteNoise ile servis edilir. Vercel'in Django preset'i build sırasında `collectstatic`'i kendisi çalıştırır, bu yüzden `staticfiles/` klasörü repoda tutulmaz. Yerelde `DJANGO_DEBUG=False` ile denemek istersen önce `python manage.py collectstatic --noinput` çalıştır.
+`/admin/` adresine süper kullanıcıyla giriş yap (e-posta + parola). **Anketler** listesinden herhangi bir anketi silebilirsin; anketle birlikte seçenekleri ve oyları da silinir. Kullanıcı listesinde e-posta adresleri gösterilmez.
 
 ## Vercel'e deploy
 
-- Vercel'in Django framework preset'i kullanılır (`vercel.json`). Giriş noktası `config/wsgi.py` içindeki `application`'dır.
-- Python sürümü `.python-version` dosyasından okunur.
-- Ortam değişkenlerini (yukarıdaki tablo, `DJANGO_DEBUG=False`) Vercel proje ayarlarına gir. `DIRECT_DATABASE_URL` Vercel'de gerekmez.
-- `main` dalına her push otomatik deploy edilir.
+- Vercel'in Django framework preset'i kullanılır (`vercel.json`). Giriş noktası `config/wsgi.py` içindeki `application`'dır. Python sürümü `.python-version` dosyasından okunur.
+- Static dosyalar WhiteNoise ile servis edilir. Vercel, build sırasında `collectstatic`'i kendisi çalıştırır; bu yüzden `staticfiles/` repoda tutulmaz.
+- Vercel proje ayarlarına ortam değişkenlerini gir: `DJANGO_SECRET_KEY`, `DJANGO_DEBUG=False`, `DJANGO_ALLOWED_HOSTS`, `DJANGO_CSRF_TRUSTED_ORIGINS`, `SITE_NAME`, `DATABASE_URL`. `DIRECT_DATABASE_URL` Vercel'de gerekmez.
+- Production sitesinin herkese açık olması için **Deployment Protection → Vercel Authentication** ayarı yalnızca preview deploy'lara uygulanmalı.
+- Fonksiyon bölgesini Supabase projesine yakın seç (ör. Supabase `eu-central-1` ise Vercel `fra1`).
+- GitHub reposu Vercel projesine bağlıysa (**Settings → Git**) `main` dalına her push otomatik deploy edilir.
 
 ## Testler
 
 ```powershell
 python manage.py test
+python manage.py test polls.tests.VoteTests   # tek bir test sınıfı
 ```
 
-Testler `DIRECT_DATABASE_URL` ile Supabase'deki ayrı bir `test_postgres` veritabanında çalışır; canlı veriye dokunmaz. Supabase pooler'ı veritabanı bağlantılarını açık tuttuğu için test veritabanı silinemiyor. Bu yüzden her çalıştırmada aynı test veritabanı yeniden kullanılır (`config/test_runner.py`). Her test kendi transaction'ı içinde geri alınır. `django_app` rolünün `CREATEDB` yetkisi olmalıdır.
+Testler `DIRECT_DATABASE_URL` üzerinden Supabase'deki ayrı bir `test_postgres` veritabanında çalışır; canlı veriye dokunmaz. Supabase pooler'ı veritabanı bağlantılarını açık tuttuğu için test veritabanı silinemez. Bu yüzden her çalıştırmada aynı veritabanı yeniden kullanılır (`config/test_runner.py`) ve her test kendi transaction'ı içinde geri alınır. Testler ağ gecikmesi nedeniyle birkaç dakika sürebilir; ara sıra görülen `connection already closed` hatası geçici bir bağlantı kopmasıdır, tekrar çalıştırmak yeterlidir.
+
+## Gizlilik
+
+- Üçüncü taraf script, font, CDN veya analitik yok; sayfalar yalnızca kendi alan adından kaynak yükler.
+- IP adresi, user-agent veya konum kaydedilmez. Üye olmayan ziyaretçiler için oturum açılmaz; yalnızca güvenlik amaçlı CSRF çerezi kullanılır.
+- Üyeliksiz ziyaretçinin hangi ankete oy verdiği yalnızca kendi tarayıcısında (`localStorage`) tutulur ve sunucuya gönderilmez. Bu, tekrar oyu yalnızca nazikçe engeller.
+- E-posta adresleri ve kimin hangi seçeneğe oy verdiği hiçbir herkese açık sayfada veya JSON yanıtında yer almaz.

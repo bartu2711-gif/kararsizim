@@ -20,7 +20,8 @@
     {% include "polls/_poll_card.html" %}
   {% empty %}
     <section class="card empty-state">
-      <p>Henüz anket yok.</p>
+      <p>Henüz anket yok, ilk anketi sen aç.</p>
+      <a class="btn btn-primary" href="{% url 'polls:create' %}">Anket oluştur</a>
     </section>
   {% endfor %}
 

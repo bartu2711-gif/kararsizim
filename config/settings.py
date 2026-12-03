@@ -143,5 +143,10 @@ if not DEBUG:
     SECURE_SSL_REDIRECT = True
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
+    # JS reads the token from the page's hidden input, never from the cookie.
+    CSRF_COOKIE_HTTPONLY = True
+    # Vercel also sends HSTS; set it here so the app is safe behind any proxy.
+    SECURE_HSTS_SECONDS = 60 * 60 * 24 * 365
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = True
     SECURE_CONTENT_TYPE_NOSNIFF = True
     SECURE_REFERRER_POLICY = "same-origin"

@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+
+{% block title %}İstek reddedildi · {{ SITE_NAME }}{% endblock %}
+
+{% block content %}
+  <section class="card error-page">
+    <h1>İstek reddedildi</h1>
+    <p>Güvenlik doğrulaması başarısız oldu. Sayfayı yenileyip tekrar dene; tarayıcında çerezlerin açık olduğundan emin ol.</p>
+    <a class="btn btn-primary" href="{% url 'polls:list' %}">Anketlere dön</a>
+  </section>
+{% endblock %}

@@ -1,0 +1,19 @@
+{% load static %}<!doctype html>
+{# Rendered without request context (no user, no SITE_NAME), so it does not extend base.html. #}
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Bir hata oluştu</title>
+  <link rel="stylesheet" href="{% static 'css/style.css' %}">
+</head>
+<body>
+  <main class="container site-main">
+    <section class="card error-page">
+      <h1>Bir hata oluştu</h1>
+      <p>Bir şeyler ters gitti. Lütfen biraz sonra tekrar dene.</p>
+      <a class="btn btn-primary" href="/">Ana sayfaya dön</a>
+    </section>
+  </main>
+</body>
+</html>
