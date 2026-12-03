@@ -44,4 +44,4 @@ Hard rules from the plan:
 
 - Vercel Django preset (`vercel.json`), Python version from `.python-version`; Vercel runs `collectstatic` during build. Migrations are never run on Vercel — run `migrate` + `enable_rls` locally before deploying code that needs them.
 - Production env vars are set in the Vercel project (`DJANGO_DEBUG=False`, etc.); `DIRECT_DATABASE_URL` isn't needed there.
-- Push-to-deploy from GitHub is not working yet (repo not linked in Vercel project settings); deploys have been triggered manually from the `main` branch.
+- The GitHub repo is linked in the Vercel project: every push to `main` deploys to production automatically.
