@@ -376,6 +376,17 @@ a {
   color: var(--color-muted);
 }
 
+.poll-card-link {
+  display: inline-block;
+  margin-top: 4px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.poll-card-link:hover {
+  text-decoration: underline;
+}
+
 .pagination {
   display: flex;
   align-items: center;

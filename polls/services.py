@@ -87,6 +87,11 @@ def cast_vote(poll, option_id, user):
     return option
 
 
+def percent(votes, total):
+    """Whole-number percentage, rounded on the server; 0 when there are no votes."""
+    return round(votes * 100 / total) if total else 0
+
+
 def get_results(poll, chosen_option_id=None):
     """Totals only — never who voted for what. Percentages are rounded server-side."""
     options = list(
@@ -102,7 +107,7 @@ def get_results(poll, chosen_option_id=None):
                 "id": option["id"],
                 "text": option["text"],
                 "votes": option["vote_count"],
-                "percent": round(option["vote_count"] * 100 / total) if total else 0,
+                "percent": percent(option["vote_count"], total),
             }
             for option in options
         ],

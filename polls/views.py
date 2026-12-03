@@ -3,14 +3,14 @@ import json
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
-from django.db.models import Count
+from django.db.models import Count, Prefetch
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
 from . import services
 from .forms import PollForm
-from .models import MAX_OPTIONS, MIN_OPTIONS, Poll
+from .models import MAX_OPTIONS, MIN_OPTIONS, Option, Poll
 
 PAGE_SIZE = 15
 SORTS = {"new", "popular"}
@@ -21,9 +21,10 @@ def poll_list(request):
     if sort not in SORTS:
         sort = "new"
 
+    options_with_counts = Option.objects.annotate(vote_count=Count("votes")).order_by("position")
     polls = (
         Poll.objects.select_related("author")
-        .prefetch_related("options")
+        .prefetch_related(Prefetch("options", queryset=options_with_counts))
         .annotate(total_votes=Count("votes"))
     )
     if sort == "popular":
@@ -32,6 +33,9 @@ def poll_list(request):
         polls = polls.order_by("-created_at", "-id")
 
     page = Paginator(polls, PAGE_SIZE).get_page(request.GET.get("page"))
+    for poll in page:
+        for option in poll.options.all():
+            option.percent = services.percent(option.vote_count, poll.total_votes)
     return render(request, "polls/list.html", {"page": page, "sort": sort})
 
 

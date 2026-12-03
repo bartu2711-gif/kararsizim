@@ -7,7 +7,16 @@
     <span aria-hidden="true">·</span>
     <span class="poll-votes">{{ poll.total_votes }} oy</span>
   </p>
-  <ul class="poll-options">
-    {% for option in poll.options.all %}<li>{{ option.text }}</li>{% endfor %}
+  <ul class="results">
+    {% for option in poll.options.all %}
+      <li class="result">
+        <div class="result-bar" style="width: {{ option.percent }}%"></div>
+        <div class="result-label">
+          <span class="result-text">{{ option.text }}</span>
+          <span class="result-numbers"><strong>%{{ option.percent }}</strong> · {{ option.vote_count }} oy</span>
+        </div>
+      </li>
+    {% endfor %}
   </ul>
+  <a class="poll-card-link" href="{% url 'polls:detail' poll.pk %}">Oy ver →</a>
 </article>

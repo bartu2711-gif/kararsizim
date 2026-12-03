@@ -322,3 +322,19 @@ class ErrorPagesAndPrivacyTests(TestCase):
 
     def test_empty_state(self):
         self.assertContains(self.client.get("/"), "Henüz anket yok, ilk anketi sen aç.")
+
+
+class ListCardResultsTests(TestCase):
+    def test_cards_show_percentages_and_counts(self):
+        poll = services.create_poll(make_user(), "Kartta sonuç var mı?", ["Evet", "Hayır"])
+        evet, hayir = poll.options.order_by("position")
+        for option in (evet, evet, evet, hayir):
+            services.cast_vote(poll, option.pk, None)
+        services.create_poll(make_user(username="bos"), "Oysuz anket", ["A", "B"])
+        response = self.client.get("/")
+        self.assertContains(response, "%75")
+        self.assertContains(response, "%25")
+        self.assertContains(response, "3 oy")
+        self.assertContains(response, "4 oy")
+        self.assertContains(response, "%0")
+        self.assertContains(response, "Oy ver →")
