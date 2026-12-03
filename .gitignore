@@ -22,3 +22,6 @@ Thumbs.db
 
 # Built by collectstatic (Vercel runs it during build)
 staticfiles/
+
+# Claude Code local settings
+.claude/settings.local.json
