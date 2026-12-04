@@ -48,6 +48,7 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     "accounts",
     "polls",
+    "ratelimit",
 ]
 
 MIDDLEWARE = [
@@ -109,6 +110,18 @@ AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
     {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
 ]
+
+# Blocks login attempts (site and admin) once the rate limit below is reached.
+AUTHENTICATION_BACKENDS = ["accounts.backends.RateLimitedModelBackend"]
+
+# Rate limits: (max events, window in seconds). Counters are keyed by an HMAC of the client IP
+# (never the raw IP) and deleted when the window ends. See ratelimit/limiter.py.
+RATE_LIMITS = {
+    "vote": (5, 60 * 60),  # votes per IP per poll
+    "login_ip": (10, 15 * 60),  # failed logins per IP
+    "login_account": (20, 60 * 60),  # failed logins per account (email), from any IP
+    "register": (5, 60 * 60),  # new accounts per IP
+}
 
 LOGIN_URL = "/accounts/login/"
 LOGIN_REDIRECT_URL = "/"

@@ -55,6 +55,19 @@ python manage.py runserver
 - **Her migration'dan sonra** `python manage.py enable_rls` çalıştır. Komut, `public` şemasındaki tüm tablolarda Row Level Security'yi açar ve Supabase Data API'nin tablolara erişimini kapatır. Django tablo sahibi olduğu için etkilenmez. Supabase panelindeki "RLS enabled, no policy" bildirimi beklenen durumdur.
 - Kod yeni bir migration gerektiriyorsa önce migration'ı ve `enable_rls`'i çalıştır, sonra deploy et.
 
+## Hız sınırları
+
+Oyların script ile şişirilmesini, parola tahmin denemelerini ve toplu sahte hesap açılmasını yavaşlatmak için `ratelimit` uygulaması kullanılır. Sınırlar `config/settings.py` içindeki `RATE_LIMITS` ayarında:
+
+| Sınır | Varsayılan |
+|---|---|
+| Aynı IP'den aynı ankete oy | 1 saatte 5 |
+| Aynı IP'den hatalı giriş (site ve admin) | 15 dakikada 10 |
+| Aynı hesaba (e-posta) hatalı giriş, tüm IP'lerden | 1 saatte 20 |
+| Aynı IP'den yeni hesap | 1 saatte 5 |
+
+Sayaçlar veritabanındaki `ratelimit_counter` tablosunda tutulur (Vercel'in sunucusuz yapısında bellekte tutulan sayaç güvenilir değildir). Anahtar, IP'nin `SECRET_KEY` ile üretilmiş HMAC'idir; açık IP saklanmaz ve süresi dolan sayaçlar her kontrolde silinir. IP, Vercel'in sahte değer kabul etmeyen `x-vercel-forwarded-for` başlığından okunur.
+
 ## Moderasyon
 
 `/admin/` adresine süper kullanıcıyla giriş yap (e-posta + parola). **Anketler** listesinden herhangi bir anketi silebilirsin; anketle birlikte seçenekleri ve oyları da silinir. Kullanıcı listesinde e-posta adresleri gösterilmez.
@@ -80,6 +93,7 @@ Testler `DIRECT_DATABASE_URL` üzerinden Supabase'deki ayrı bir `test_postgres`
 ## Gizlilik
 
 - Üçüncü taraf script, font, CDN veya analitik yok; sayfalar yalnızca kendi alan adından kaynak yükler.
-- IP adresi, user-agent veya konum kaydedilmez. Üye olmayan ziyaretçiler için oturum açılmaz; yalnızca güvenlik amaçlı CSRF çerezi kullanılır.
+- User-agent veya konum kaydedilmez. IP adresi **açık haliyle hiçbir yerde tutulmaz**; yalnızca hız sınırı için, gizli anahtarla tek yönlü şifrelenmiş (HMAC) hali sınır süresi boyunca (en fazla 1 saat) saklanır ve süre dolunca silinir (bkz. **Hız sınırları**).
+- Üye olmayan ziyaretçiler için oturum açılmaz; yalnızca güvenlik amaçlı CSRF çerezi kullanılır.
 - Üyeliksiz ziyaretçinin hangi ankete oy verdiği yalnızca kendi tarayıcısında (`localStorage`) tutulur ve sunucuya gönderilmez. Bu, tekrar oyu yalnızca nazikçe engeller.
 - E-posta adresleri ve kimin hangi seçeneğe oy verdiği hiçbir herkese açık sayfada veya JSON yanıtında yer almaz.

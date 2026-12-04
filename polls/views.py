@@ -1,5 +1,6 @@
 import json
 
+from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
@@ -7,6 +8,8 @@ from django.db.models import Count, Prefetch
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
+
+from ratelimit.limiter import client_ip, hit
 
 from . import services
 from .forms import PollForm
@@ -67,6 +70,10 @@ def poll_vote(request, pk):
         return _error("Geçersiz istek.", 400)
     if not isinstance(payload, dict):
         return _error("Geçersiz istek.", 400)
+
+    limit, window = settings.RATE_LIMITS["vote"]
+    if not hit("vote", f"{client_ip(request)}|{poll.pk}", limit, window):
+        return _error("Çok fazla oy denemesi yaptın. Lütfen daha sonra tekrar dene.", 429)
 
     try:
         option = services.cast_vote(poll, payload.get("option_id"), request.user)

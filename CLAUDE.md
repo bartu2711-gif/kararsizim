@@ -10,7 +10,7 @@ Hard rules from the plan:
 - Prototype: no extra libraries/frameworks (no DRF, npm/bundler, CSS/JS frameworks, external fonts/CDNs, analytics or any third-party scripts).
 - Code/identifiers in English; all user-facing text in Turkish.
 - Email addresses are never shown publicly (pages, JSON, error messages, admin list). `User.__str__` returns the username for this reason. Who voted for what is never exposed.
-- No tracking: don't store IP/user-agent; don't create sessions for anonymous visitors.
+- No tracking: don't store user-agent or raw IPs; don't create sessions for anonymous visitors. The only exception (approved by the user, deviating from the plan) is `ratelimit/`: short-lived counters keyed by an HMAC of the IP, deleted when their window ends.
 - The project name is not hard-coded: templates read `SITE_NAME` (env var → `config/context_processors.py`).
 
 ## Commands (Windows, from repo root)
@@ -37,6 +37,7 @@ Hard rules from the plan:
 - `accounts/` — custom `User(AbstractUser)`: login is **email + password** (`USERNAME_FIELD="email"`), username is the public display name (3–20 chars, `[A-Za-z0-9_]`, case preserved, unique case-insensitively via `Lower()` constraints; email lowercased on save). Register/login/logout views; logout is POST-only; `next` redirects are checked with `url_has_allowed_host_and_scheme`.
 - `polls/` — `Poll`, `Option` (position 0–4, unique per poll), `Vote` (`user=NULL` for anonymous; one vote per member enforced by a conditional `UniqueConstraint`). **`polls/services.py` is the single validation authority** (`create_poll`, `cast_vote`, `get_results`); `PollForm` delegates to it, and the JS files only mirror the rules for faster feedback. The poll form posts a variable list of `options` inputs read with `request.POST.getlist("options")`.
 - Voting: `POST /polls/<id>/vote/` takes JSON `{"option_id": n}` (CSRF via `X-CSRFToken`, no login needed) and returns the results JSON described in the plan; errors are only `{"error": "..."}` with 400/404/409. `static/js/poll_vote.js` renders results in place. Anonymous visitors are remembered only in the browser's `localStorage["voted_polls"]` — never sent to the server. Members who voted get the results view rendered server-side.
+- Rate limits (`ratelimit/limiter.py`, limits in `settings.RATE_LIMITS`): votes per IP per poll (429 JSON), failed logins per IP and per account (enforced in `accounts.backends.RateLimitedModelBackend`, so the admin login is covered; failures counted via the `user_login_failed` signal), new accounts per IP. Counters live in the DB because serverless memory isn't shared. `AUTHENTICATION_BACKENDS` is the custom backend — pass it (not `ModelBackend`) to `login()`.
 - Deleting: `POST /polls/<id>/delete/` is author-only (others get `PermissionDenied` → `403.html`); moderators delete any poll in `/admin/`.
 - Templates live in top-level `templates/` (`_form_field.html` renders a field with errors below it; `403/404/500/403_csrf.html` are the Turkish error pages — `500.html` gets no request context, so it doesn't extend `base.html`); static files in `static/`, served by WhiteNoise. `staticfiles/` is build output and gitignored.
 

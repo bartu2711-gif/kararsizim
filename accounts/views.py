@@ -4,7 +4,11 @@ from django.contrib.auth.views import LoginView, LogoutView
 from django.shortcuts import redirect, render
 from django.utils.http import url_has_allowed_host_and_scheme
 
+from ratelimit.limiter import client_ip, increment, is_limited
+
 from .forms import LoginForm, RegisterForm
+
+REGISTER_BLOCKED_MESSAGE = "Bu bağlantıdan çok fazla hesap oluşturuldu. Lütfen daha sonra tekrar dene."
 
 
 def _safe_next(request):
@@ -22,9 +26,14 @@ def register(request):
 
     if request.method == "POST":
         form = RegisterForm(request.POST)
-        if form.is_valid():
+        limit, window = settings.RATE_LIMITS["register"]
+        ip = client_ip(request)
+        if is_limited("register", ip, limit):
+            form.add_error(None, REGISTER_BLOCKED_MESSAGE)
+        elif form.is_valid():
             user = form.save()
-            login(request, user, backend="django.contrib.auth.backends.ModelBackend")
+            increment("register", ip, window)
+            login(request, user, backend="accounts.backends.RateLimitedModelBackend")
             return redirect(_safe_next(request) or settings.LOGIN_REDIRECT_URL)
     else:
         form = RegisterForm()

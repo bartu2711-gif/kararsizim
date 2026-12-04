@@ -1,6 +1,7 @@
 from django import forms
 from django.contrib.auth.forms import AuthenticationForm, BaseUserCreationForm
 
+from .backends import LOGIN_BLOCKED_MESSAGE, login_blocked
 from .models import User
 
 
@@ -52,3 +53,9 @@ class LoginForm(AuthenticationForm):
 
     def clean_username(self):
         return self.cleaned_data["username"].strip().lower()
+
+    def clean(self):
+        # Show a clear message instead of "wrong password" while the login rate limit is reached.
+        if self.request is not None and login_blocked(self.request, self.cleaned_data.get("username")):
+            raise forms.ValidationError(LOGIN_BLOCKED_MESSAGE, code="rate_limited")
+        return super().clean()
